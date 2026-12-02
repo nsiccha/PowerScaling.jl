@@ -43,7 +43,7 @@ function powerscale_weights(log_component::AbstractVector; alpha::Real, reff::Re
                 tail_length=0, ess=r * n, alpha=a)
     end
     n >= 21 || throw(ArgumentError("power-scaling requires at least 21 draws"))
-    maximum(component) - minimum(component) >= eps(Float64) ||
+    maximum(component) != minimum(component) ||
         throw(ArgumentError("log_component is constant; power-scaling cannot diagnose sensitivity"))
     ratios = (a - 1) .* component
     all(isfinite, ratios) || throw(ArgumentError("power-scaling log ratios overflowed"))
@@ -101,7 +101,7 @@ function _select_variables(draws, names, variables)
     selected = isnothing(variables) ? labels : Symbol.(collect(variables))
     isempty(selected) && throw(ArgumentError("select at least one variable"))
     length(unique(selected)) == length(selected) || throw(ArgumentError("variable selection must be unique"))
-    lookup = Dict(name => i for (i, name) in enumerate(labels))
+    lookup = Dict(zip(labels, axes(draws, 2)))
     indices = map(selected) do name
         haskey(lookup, name) || throw(ArgumentError("unknown variable: $name"))
         lookup[name]

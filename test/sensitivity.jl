@@ -40,6 +40,22 @@
               (bad.pareto_k.prior_lower, bad.pareto_k.prior_upper))
 end
 
+@testset "Nonconstant components below machine epsilon" begin
+    x = collect(range(-1.0, 1.0; length=100))
+    component = -x.^2
+    tiny = 1e-20 .* component
+    before = copy(tiny)
+    expected = powerscale_weights(component; alpha=2)
+    result = powerscale_weights(tiny; alpha=1e20)
+    @test result.weights ≈ expected.weights
+    @test result.log_weights ≈ expected.log_weights
+    @test result.pareto_k ≈ expected.pareto_k
+    @test result.tail_length == expected.tail_length
+    @test result.ess ≈ expected.ess
+    @test tiny == before
+    @test_throws ArgumentError powerscale_weights(fill(1e-20, 100); alpha=1e20)
+end
+
 @testset "Conjugate Normal posterior and analytic CJS gradient" begin
     # Prior N(0,1), observation 2 with unit standard error: posterior N(1,1/√2).
     # Deterministic posterior quantiles avoid Monte Carlo noise in a small gradient.
