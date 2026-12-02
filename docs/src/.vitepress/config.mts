@@ -1,4 +1,4 @@
-import { defineConfig } from 'vitepress'
+import { defineConfig, type HeadConfig } from 'vitepress'
 import { tabsMarkdownPlugin } from 'vitepress-plugin-tabs'
 import { mathjaxPlugin } from './mathjax-plugin.ts'
 import path from 'path'
@@ -6,15 +6,13 @@ import path from 'path'
 const mathjax = mathjaxPlugin()
 await mathjax.init
 
-function getBaseRepository(base: string): string {
-  if (!base || base === '/') return '/';
-  const parts = base.split('/').filter(Boolean);
-  return parts.length > 0 ? `/${parts[0]}/` : '/';
-}
-
 const baseTemp = {
   base: 'REPLACE_ME_DOCUMENTER_VITEPRESS',// TODO: replace this in makedocs!
 }
+
+// Empty for standalone builds; deployment writes the shared list at this URL.
+const versionsJs = 'REPLACE_ME_DOCUMENTER_VITEPRESS_VERSIONS_JS'
+const versionsHead: HeadConfig[] = versionsJs ? [['script', { src: versionsJs }]] : []
 
 const navTemp = {
   nav: 'REPLACE_ME_DOCUMENTER_VITEPRESS',
@@ -37,8 +35,7 @@ export default defineConfig({
   outDir: 'REPLACE_ME_DOCUMENTER_VITEPRESS', // This is required for MarkdownVitepress to work correctly...
   head: [
     ['link', { rel: 'icon', href: 'REPLACE_ME_DOCUMENTER_VITEPRESS_FAVICON' }],
-    ['script', {src: `${getBaseRepository(baseTemp.base)}versions.js`}],
-    // ['script', {src: '/versions.js'], for custom domains, I guess if deploy_url is available.
+    ...versionsHead,
     ['script', {src: `${baseTemp.base}siteinfo.js`}]
   ],
 
