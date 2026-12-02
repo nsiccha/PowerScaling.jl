@@ -18,7 +18,7 @@ test cases. This check did not rerun the optional R/BRM comparison or render doc
 
 ### Documentation runtime and rendering
 
-The docs environment pins DocumenterVitepress 0.3.11 and NodeJS 2.0.1 from
+The docs environment pins DocumenterVitepress 0.3.12 and NodeJS 2.0.1 from
 their maintained forks, which supply Node 26.14.0 and npm 11.21.3. Strict engine
 and peer dependency installation passed. The managed site build, executable
 example, cross-references and exported-API checks passed on Julia 1.10.12 and
@@ -29,6 +29,17 @@ Browser checks exercised local search, version selection and API navigation at 1
 980 pixels in light and dark themes. All four views were inspected, with no
 page errors or page-wide horizontal overflow. The VitePress 2 configuration
 awaits MathJax initialization and preserves Documenter's case-sensitive anchors.
+
+The 0.3.12 renderer writes `siteinfo.js` into each rendered output directory.
+Standalone builds use an empty current-version marker and omit `versions.js`,
+which deployment creates at the assembled site's root. The matching config and
+version picker use that metadata instead of the preview hostname. Both Julia
+versions passed checks of all three HTML pages and 79 local asset, link and
+fragment references. Browser checks on `powerscaling-preview.test` passed all
+four theme/width combinations, local search and API navigation, with no failed
+requests or HTTP errors. The clean Julia 1.13.4 run exited successfully in
+166 seconds. These checks cover standalone output; deployed version metadata
+and navigation require a separate check after publication.
 
 The maintained VitePress 2.0.0-alpha.21+compat.1 revision
 `53a9ed7a6cd3b5e9b493bce186c028e8b9f62ad4` resolves DocSearch's JavaScript,
