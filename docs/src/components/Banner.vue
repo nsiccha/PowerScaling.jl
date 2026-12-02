@@ -19,7 +19,8 @@ const msg = computed(() => {
 
 <style scoped>
 .warning-banner {
-  background: var(--vp-c-warning-soft, #fff3cd);
+  background: linear-gradient(var(--vp-c-warning-soft, #fff3cd), var(--vp-c-warning-soft, #fff3cd)),
+    var(--vp-c-bg, #fff);
   color: var(--vp-c-warning-1, #856404);
   text-align: center;
   padding: 0.5rem 1rem;
