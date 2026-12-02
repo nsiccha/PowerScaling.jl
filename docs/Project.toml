@@ -7,6 +7,6 @@ PowerScaling = "ea5902b9-87b7-4ea4-9e46-f9c5bf9e0b31"
 path = ".."
 
 [compat]
-Documenter = "1.11"
-DocumenterVitepress = "0.3.9"
-PowerScaling = "0.1"
+Documenter = "1.20"
+DocumenterVitepress = "0.3.10"
+PowerScaling = "0.1.1"
