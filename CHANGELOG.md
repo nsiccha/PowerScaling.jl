@@ -2,6 +2,8 @@
 
 ## 0.1.1
 
+- Recognize nonconstant log-density components by distinct values, including
+  small components whose variation becomes resolvable under a large power.
 - Preserve named column selection for matrices whose column indices do not
   start at one, including reordered selections and default names.
 - Rescale extreme finite supports before CJS arithmetic, avoiding overflow
