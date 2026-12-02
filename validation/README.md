@@ -1,5 +1,23 @@
 # Numerical validation
 
+## Current dependency acceptance (2026-12-02)
+
+All 207 portable package assertions passed on Julia 1.10.12 with the maintained
+PrecompileTools 1.4.0 and RecipesBase 1.4.0 revisions in
+[`ci/current_dependencies.jl`](../ci/current_dependencies.jl). These forks extend
+the current releases to Julia 1.10; their registered releases require Julia 1.12.
+CI installs both revisions before running the package tests. This setup adds
+the two transitive dependencies to the disposable CI project.
+
+The docs manifest records the same public revisions, replacing PrecompileTools
+1.2.1 and RecipesBase 1.3.4. The acceptance run checked their versions and exact
+git revisions, then ran `Pkg.test("PowerScaling"; allow_reresolve=false)`.
+It exited successfully in 84 seconds, including dependency setup and compilation.
+Expected PSIS warnings came from the deliberately short-tail and unstable-weight
+test cases. This check did not rerun the optional R/BRM comparison or render docs.
+
+## Reference checks
+
 The package tests check CJS identities and invariances, input preservation,
 validation failures, agreement with PSIS.jl, and an analytic conjugate Normal
 model. The analytic CJS oracle integrates the two closed-form posterior CDFs
