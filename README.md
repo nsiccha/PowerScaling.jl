@@ -41,9 +41,9 @@ draws, supply the relative efficiency of the inverse importance ratios as
 described by PSIS.jl; the summary accepts a common conservative value.
 Moment matching and refitting are outside this package.
 
-PowerScaling is unregistered. Once published, install the reviewed release
+PowerScaling is unregistered. Install the latest reviewed release
 commit from `https://github.com/nsiccha/PowerScaling.jl`; pin its commit in the
-consumer's resolver and use `[compat] PowerScaling = "0.1.0"`.
+consumer's resolver and use `[compat] PowerScaling = "0.1.1"`.
 Julia 1.10 users need `Pkg.add(url=..., rev=...)` or `Pkg.develop(path=...)`;
 Julia 1.11+ also supports a corresponding `[sources.PowerScaling]` entry.
 

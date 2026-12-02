@@ -1,10 +1,10 @@
 import { defineConfig } from 'vitepress'
 import { tabsMarkdownPlugin } from 'vitepress-plugin-tabs'
-import { mathjaxPlugin } from './mathjax-plugin'
-import footnote from "markdown-it-footnote";
+import { mathjaxPlugin } from './mathjax-plugin.ts'
 import path from 'path'
 
 const mathjax = mathjaxPlugin()
+await mathjax.init
 
 function getBaseRepository(base: string): string {
   if (!base || base === '/') return '/';
@@ -43,9 +43,10 @@ export default defineConfig({
   ],
 
   markdown: {
+    // Keep Documenter's case-sensitive API and citation anchor IDs.
+    anchor: { slugify: (anchor) => anchor },
     config(md) {
       md.use(tabsMarkdownPlugin);
-      md.use(footnote);
       mathjax.markdownConfig(md);
     },
     theme: {
@@ -62,7 +63,7 @@ export default defineConfig({
     },
     resolve: {
       alias: {
-        '@': path.resolve(__dirname, '../components')
+        '@': path.resolve(import.meta.dirname, '../components')
       }
     },
     optimizeDeps: {
