@@ -25,14 +25,22 @@ example, cross-references and exported-API checks passed on Julia 1.10.12 and
 1.13.4; the latter used a clean checkout and the Docs workflow's dependency
 installation command. No deployment was performed by these local checks.
 
-Browser checks exercised version selection and API navigation at 1400 and
+Browser checks exercised local search, version selection and API navigation at 1400 and
 980 pixels in light and dark themes. All four views were inspected, with no
 page errors or page-wide horizontal overflow. The VitePress 2 configuration
 awaits MathJax initialization and preserves Documenter's case-sensitive anchors.
 
-The tested VitePress 2.0.0-alpha.21 dependency bounds still select DocSearch
-4.7.1. Adoption of DocSearch 5 remains a separate dependency update; a successful
-build with this template does not establish that the entire closure is latest.
+The maintained VitePress 2.0.0-alpha.21+compat.1 revision
+`53a9ed7a6cd3b5e9b493bce186c028e8b9f62ad4` resolves DocSearch's JavaScript,
+CSS and side-panel packages to 5.2.0. The clean Julia 1.13.4 check installed
+from the public Git URL with a fresh npm cache and no Git configuration
+rewrites, then built the site and passed the browser checks. The existing
+local search and custom MathJax 4 adapter remain in use.
+
+The warning banner layers its warning tint over the opaque theme background,
+so page text does not show through. Its compiled CSS was checked, and an
+isolated preview using the exact CSS over the deployed page passed both
+themes and widths. This preview did not publish the change.
 
 ## Reference checks
 
