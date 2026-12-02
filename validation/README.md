@@ -18,12 +18,13 @@ test cases. This check did not rerun the optional R/BRM comparison or render doc
 
 ### Documentation runtime and rendering
 
-The docs environment pins DocumenterVitepress 0.3.13 and NodeJS 2.0.2 from
-their maintained forks, which supply Node 26.14.0 and npm 12.2.3. Strict engine
-and peer dependency installation passed. The managed site build, executable
-example, cross-references and exported-API checks passed on Julia 1.10.12 and
-1.13.4; the latter used a clean checkout and the Docs workflow's dependency
-installation command. No deployment was performed by these local checks.
+The docs environment pins DocumenterVitepress 0.3.14 and NodeJS 2.0.2 from
+their maintained forks, which supply Node 26.14.0 and npm 12.2.3. The 0.3.14
+production and development checks below passed on Julia 1.10.12. The earlier
+0.3.13 checks also passed on Julia 1.13.4 from a clean checkout using the Docs
+workflow's dependency installation command. Those earlier results do not
+establish 0.3.14 acceptance on Julia 1.13.4. No deployment was performed by
+these local checks.
 
 Browser checks exercised local search, version selection and API navigation at 1400 and
 980 pixels in light and dark themes. All four views were inspected, with no
@@ -49,6 +50,20 @@ browser checks in 69 seconds. Both runs reported Node 26.14.0 and npm 12.2.3.
 They used the ordinary `DocumenterVitepress.npm_cmd()` provider, which supplies
 npm 12's root Git-dependency permission. No global npm installation or site
 executable override was used. All four final screenshots were inspected.
+
+The 0.3.14 follow-up uses published renderer revision
+`35f9df9da53662dfc20d7ee2f7dcc0d243e60073` and its matching version picker.
+On Julia 1.10.12, strict npm installation, the actual site build and all 79
+production reference checks passed. The renderer generated authoritative
+`build/.documenter/public/siteinfo.js` with the empty local-version marker.
+The declared `docs:dev` command then served that generated development tree.
+Production and development each passed local search, API and version
+navigation in both themes at both widths, without page or network errors;
+all eight captures were inspected. The complete check exited successfully
+in 87 seconds and stopped its own development server. This exercised the
+repository's normal full `makedocs` followed by `docs:dev`; it did not test
+`build_vitepress=false`. Hosted checks and deployed metadata remain separate
+acceptance steps after landing.
 
 The maintained VitePress 2.0.0-alpha.21+compat.1 revision
 `53a9ed7a6cd3b5e9b493bce186c028e8b9f62ad4` resolves DocSearch's JavaScript,
