@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.1
+
+- Preserve named column selection for matrices whose column indices do not
+  start at one, including reordered selections and default names.
+- Rescale extreme finite supports before CJS arithmetic, avoiding overflow
+  and underflow in distances and sensitivity summaries. Ordinary supports
+  retain the existing arithmetic and PSIS behavior.
+
 ## 0.1.0
 
 - Extract model-independent prior/likelihood power-scaling sensitivity from

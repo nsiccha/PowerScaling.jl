@@ -11,6 +11,19 @@ _ewcdf_at(sx::Vector{Float64}, cw::Vector{Float64}, total::Float64, v::Float64) 
 # there (0/0 over an empty bin set); 0.0 is the mathematically correct value.
 function _cjs_onesided(sx::Vector{Float64}, wx::Vector{Float64},
                            sy::Vector{Float64}, wy::Vector{Float64})
+    lo = min(first(sx), first(sy))
+    hi = max(last(sx), last(sy))
+    span = hi - lo
+    if span > sqrt(floatmax(Float64)) || 0 < span < sqrt(floatmin(Float64))
+        # CJS is invariant to a common positive affine transformation. Move
+        # extreme supports to [0, 1] before forming widths and integrals.
+        # Halving first also handles finite endpoints whose difference overflows.
+        scale = isfinite(span) ? 1.0 : 0.5
+        origin = lo * scale
+        span = hi * scale - origin
+        return _cjs_onesided((sx .* scale .- origin) ./ span, wx,
+                             (sy .* scale .- origin) ./ span, wy)
+    end
     wx_sum, wy_sum = sum(wx), sum(wy)
     if sx == sy
         widths = diff(sx)
@@ -20,8 +33,6 @@ function _cjs_onesided(sx::Vector{Float64}, wx::Vector{Float64},
         bins = widths
     else
         nbins = max(length(sx), length(sy))
-        lo = min(first(sx), first(sy))
-        hi = max(last(sx), last(sy))
         step = (hi - lo) / (nbins - 1)
         cw_x = cumsum(wx)
         cw_y = cumsum(wy)

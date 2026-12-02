@@ -101,7 +101,7 @@ function _select_variables(draws, names, variables)
     selected = isnothing(variables) ? labels : Symbol.(collect(variables))
     isempty(selected) && throw(ArgumentError("select at least one variable"))
     length(unique(selected)) == length(selected) || throw(ArgumentError("variable selection must be unique"))
-    lookup = Dict(name => i for (i, name) in enumerate(labels))
+    lookup = Dict(zip(labels, axes(draws, 2)))
     indices = map(selected) do name
         haskey(lookup, name) || throw(ArgumentError("unknown variable: $name"))
         lookup[name]
