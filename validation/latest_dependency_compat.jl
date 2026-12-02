@@ -35,10 +35,10 @@ for registry in Pkg.Registry.reachable_registries()
 end
 
 @testset "Current dependency Julia compatibility" begin
-    for (name, uuid, compatible, current) in (
-        ("PrecompileTools", "aea7be01-6a6a-4083-8856-8a6e6704d82a", "1.2.1", "1.4.0"),
-        ("RecipesBase", "3cdcf5f2-1ef4-517c-9805-6587b60abb01", "1.3.4", "1.4.0"),
-        ("JET", "c3a54625-cd67-489e-a8e7-0a5a0ff4e31b", "0.9.18", "0.13.5"),
+    for (name, uuid, compatible, current, boundary) in (
+        ("PrecompileTools", "aea7be01-6a6a-4083-8856-8a6e6704d82a", "1.2.1", "1.4.0", ("julia compatibility",)),
+        ("RecipesBase", "3cdcf5f2-1ef4-517c-9805-6587b60abb01", "1.3.4", "1.4.0", ("julia compatibility",)),
+        ("JET", "c3a54625-cd67-489e-a8e7-0a5a0ff4e31b", "0.9.18", "0.13.5", ("libdl", "package in sysimage")),
     )
         isempty(ARGS) || name in ARGS || continue
         @testset "$name" begin
@@ -50,7 +50,7 @@ end
             if VERSION < v"1.12"
                 @test !latest.resolved
                 @test occursin(name, latest.message)
-                @test occursin("julia compatibility", lowercase(latest.message))
+                @test all(marker -> occursin(marker, lowercase(latest.message)), boundary)
             else
                 @test latest.resolved
                 @test latest.version == current
