@@ -16,6 +16,24 @@ It exited successfully in 84 seconds, including dependency setup and compilation
 Expected PSIS warnings came from the deliberately short-tail and unstable-weight
 test cases. This check did not rerun the optional R/BRM comparison or render docs.
 
+### Documentation runtime and rendering
+
+The docs environment pins DocumenterVitepress 0.3.11 and NodeJS 2.0.1 from
+their maintained forks, which supply Node 26.14.0 and npm 11.21.3. Strict engine
+and peer dependency installation passed. The managed site build, executable
+example, cross-references and exported-API checks passed on Julia 1.10.12 and
+1.13.4; the latter used a clean checkout and the Docs workflow's dependency
+installation command. No deployment was performed by these local checks.
+
+Browser checks exercised version selection and API navigation at 1400 and
+980 pixels in light and dark themes. All four views were inspected, with no
+page errors or page-wide horizontal overflow. The VitePress 2 configuration
+awaits MathJax initialization and preserves Documenter's case-sensitive anchors.
+
+The tested VitePress 2.0.0-alpha.21 dependency bounds still select DocSearch
+4.7.1. Adoption of DocSearch 5 remains a separate dependency update; a successful
+build with this template does not establish that the entire closure is latest.
+
 ## Reference checks
 
 The package tests check CJS identities and invariances, input preservation,
