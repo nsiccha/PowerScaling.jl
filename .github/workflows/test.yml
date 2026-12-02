@@ -21,4 +21,6 @@ jobs:
         with:
           version: ${{ matrix.julia-version }}
       - uses: julia-actions/cache@v3
+      - name: Install current dependencies with Julia 1.10 support
+        run: julia --project=. ci/current_dependencies.jl
       - uses: julia-actions/julia-runtest@v1
