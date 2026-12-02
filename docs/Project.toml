@@ -6,17 +6,17 @@ PowerScaling = "ea5902b9-87b7-4ea4-9e46-f9c5bf9e0b31"
 
 [sources.DocumenterVitepress]
 url = "https://github.com/nsiccha/DocumenterVitepress.jl.git"
-rev = "5e5ea4a068f1f4391d0e2d14479c7df343fe04b6"
+rev = "5ca8e3725da50b69eb0059909eedc531e2d53404"
 
 [sources.NodeJS]
 url = "https://github.com/nsiccha/NodeJS.jl.git"
-rev = "4a4e114422587ae10bd301c019ed59cdb446397c"
+rev = "0d6d10698fac72c61f7094bfbe4b65f67330d84c"
 
 [sources.PowerScaling]
 path = ".."
 
 [compat]
 Documenter = "1.20"
-DocumenterVitepress = "0.3.12"
-NodeJS = "2.0.1"
+DocumenterVitepress = "0.3.13"
+NodeJS = "2.0.2"
 PowerScaling = "0.1.1"

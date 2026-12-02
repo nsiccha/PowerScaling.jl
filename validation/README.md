@@ -18,8 +18,8 @@ test cases. This check did not rerun the optional R/BRM comparison or render doc
 
 ### Documentation runtime and rendering
 
-The docs environment pins DocumenterVitepress 0.3.12 and NodeJS 2.0.1 from
-their maintained forks, which supply Node 26.14.0 and npm 11.21.3. Strict engine
+The docs environment pins DocumenterVitepress 0.3.13 and NodeJS 2.0.2 from
+their maintained forks, which supply Node 26.14.0 and npm 12.2.3. Strict engine
 and peer dependency installation passed. The managed site build, executable
 example, cross-references and exported-API checks passed on Julia 1.10.12 and
 1.13.4; the latter used a clean checkout and the Docs workflow's dependency
@@ -37,9 +37,18 @@ version picker use that metadata instead of the preview hostname. Both Julia
 versions passed checks of all three HTML pages and 79 local asset, link and
 fragment references. Browser checks on `powerscaling-preview.test` passed all
 four theme/width combinations, local search and API navigation, with no failed
-requests or HTTP errors. The clean Julia 1.13.4 run exited successfully in
+requests or HTTP errors. The 0.3.12 clean Julia 1.13.4 run exited successfully in
 166 seconds. These checks cover standalone output; deployed version metadata
 and navigation require a separate check after publication.
+
+The subsequent npm 12 adoption passed the actual Julia 1.10 docs build and
+the same 79 reference checks in 36 seconds. A clean Julia 1.13.4 checkout
+installed its npm dependencies with a fresh cache and Git configuration
+rewrites disabled, then built the site and passed the reference and four-view
+browser checks in 69 seconds. Both runs reported Node 26.14.0 and npm 12.2.3.
+They used the ordinary `DocumenterVitepress.npm_cmd()` provider, which supplies
+npm 12's root Git-dependency permission. No global npm installation or site
+executable override was used. All four final screenshots were inspected.
 
 The maintained VitePress 2.0.0-alpha.21+compat.1 revision
 `53a9ed7a6cd3b5e9b493bce186c028e8b9f62ad4` resolves DocSearch's JavaScript,
