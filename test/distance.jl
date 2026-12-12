@@ -34,6 +34,55 @@
     @test_throws DimensionMismatch cjs_dist(x, x; y_weights=[1])
 end
 
+# Evaluate the original base-2 definition in high precision, independently
+# of the production bin formula. The first sample has uniform weights.
+function reference_cjs(x, weights)
+    order = sortperm(x)
+    widths = diff(BigFloat.(x[order]))
+    w = BigFloat.(weights[order])
+    p = BigFloat.(1:length(widths)) ./ length(x)
+    function directed(v, bins)
+        q = cumsum(v)[1:end-1] ./ sum(v)
+        m = (p .+ q) ./ 2
+        terms = p .* log2.(p ./ m) .+ q .* log2.(q ./ m)
+        sqrt(sum(bins .* terms) / sum(bins .* (p .+ q)))
+    end
+    max(directed(w, widths), directed(reverse(w), reverse(widths)))
+end
+
+@testset "Near-equal CDFs and the change of bin formula" begin
+    setprecision(256) do
+        x = [0.0, 1.0]
+        w = [0.5 + 1e-10, 0.5 - 1e-10]
+        @test cjs_dist(x, x; y_weights=w) ≈ reference_cjs(x, w) rtol=2e-15
+        @test cjs_dist(x, x; x_weights=w) ≈ reference_cjs(x, w) rtol=2e-15
+        for scale in (nextfloat(0.0), floatmax(Float64))
+            @test cjs_dist(1:7, 1:7; y_weights=fill(scale, 7)) == 0
+            @test cjs_dist(x, x; y_weights=[scale, 0.0]) ≈ cjs_dist(x, x; y_weights=[1, 0])
+        end
+        # With p = 1/2, q = 1/6 is at relative difference 1/2.
+        for q in (prevfloat(1/6), 1/6, nextfloat(1/6), 0.125, 0.25, 0.75)
+            w = [q, 1 - q]
+            @test cjs_dist(x, x; y_weights=w) ≈ reference_cjs(x, w) rtol=2e-15
+        end
+    end
+end
+
+@testset "Inclusive grid on different supports" begin
+    for n in (2, 10, 50), (a, b) in ((0.0, 1.0), (-1.0, 0.2), (4.0, 5.2),
+                                     (-1e308, 1e308), (0.0, nextfloat(0.0)),
+                                     (1.0, nextfloat(1.0)))
+        x, y = fill(a, n), fill(b, n)
+        expected = sqrt((n - 1) / (n + 1))
+        @test cjs_dist(x, y) ≈ expected
+        @test cjs_dist(y, x) ≈ expected
+        @test cjs_dist(-x, -y) ≈ expected
+    end
+    # A tie at the middle grid point must be included in the right-continuous CDF.
+    expected = sqrt((2/3 + log2(1.5) + log2(0.5)/3) / 4)
+    @test cjs_dist([0, 0, 1], [1, 2, 2]) ≈ expected
+end
+
 # Independent numerical integration of analytic (truncated) Normal CDFs.
 # Same finite support as the empirical estimator, without reweighting draws.
 function analytic_cjs(p, q, lo, hi; bins=40_000)

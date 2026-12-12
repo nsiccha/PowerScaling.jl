@@ -2,7 +2,7 @@
 
 julia_version = "1.10.12"
 manifest_format = "2.0"
-project_hash = "64cbb47ab6e5d0f3e19616f30be8356f7f25463e"
+project_hash = "05687f41a3f410b9107921d7c7eb1638b3db5729"
 
 [[deps.ANSIColoredPrinters]]
 git-tree-sha1 = "574baf8110975760d391c710b6341da1afa48d8c"
@@ -275,10 +275,10 @@ uuid = "44cfe95a-1eb2-52ea-b672-e2afdf69b78f"
 version = "1.10.0"
 
 [[deps.PowerScaling]]
-deps = ["PSIS"]
+deps = ["LogExpFunctions", "PSIS"]
 path = ".."
 uuid = "ea5902b9-87b7-4ea4-9e46-f9c5bf9e0b31"
-version = "0.1.1"
+version = "0.1.2"
 
 [[deps.PrecompileTools]]
 deps = ["Preferences"]

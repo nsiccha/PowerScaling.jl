@@ -1,4 +1,9 @@
-using Test, PowerScaling, PSIS, Distributions, Random, Statistics
+using Test, PowerScaling
+
+# OffsetArrays extends allocation for unconventional axes. Exercise Base alone first.
+include("baseviews.jl")
+
+using PSIS, Distributions, Random, Statistics
 
 include("distance.jl")
 include("sensitivity.jl")

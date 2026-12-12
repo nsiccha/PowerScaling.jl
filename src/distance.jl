@@ -4,6 +4,19 @@
 _ewcdf_at(sx::Vector{Float64}, cw::Vector{Float64}, total::Float64, v::Float64) =
     (i = searchsortedlast(sx, v); i == 0 ? 0.0 : cw[i] / total)
 
+# Combine the two directions within a bin. With t = (p-q)/(p+q), the
+# weighted logs of 1±t reduce to two terms of order t² near equality.
+# Use the original masses away from equality, where t can round to ±1.
+function _cjs_bin(p, q, difference)
+    s = p + q
+    (iszero(p) || iszero(q)) && return s
+    t = difference / s
+    if abs(t) <= 0.5
+        return s * (t * atanh(t) + log1p(-t^2) / 2) / log(2)
+    end
+    return p * log2(2p / s) + q * log2(2q / s)
+end
+
 # One-sided CJS(P || Q) + CJS(Q || P), bound-normalised and square-rooted —
 # the priorsense `.cjs_dist` body. `wx`/`wy` are normalised inside, exactly
 # as there. A zero-width support (every draw identical on both sides) is a
@@ -26,43 +39,47 @@ function _cjs_onesided(sx::Vector{Float64}, wx::Vector{Float64},
     end
     wx_sum, wy_sum = sum(wx), sum(wy)
     if sx == sy
-        widths = diff(sx)
-        all(iszero, widths) && return 0.0
-        px = @view cumsum(wx ./ wx_sum)[1:(end - 1)]
-        qx = @view cumsum(wy ./ wy_sum)[1:(end - 1)]
-        bins = widths
+        bins = diff(sx)
+        all(iszero, bins) && return 0.0
+        # Two uniform samples agree exactly even when their weight units differ.
+        all(==(first(wy)), wy) && all(==(first(wx)), wx) && return 0.0
+        px, qx = cumsum(wx), cumsum(wy)
+        px ./= wx_sum
+        qx ./= wy_sum
+        # Subtract at the draw level before accumulating nearly equal CDFs.
+        # For R = cumsum(wx - c*wy), Pᵢ-Qᵢ = (Rᵢ-Qᵢ*Rₙ)/sum(wx)
+        # for any c. Fused subtraction keeps even a tiny tilt resolvable.
+        residual = cumsum(fma.(-wx_sum / wy_sum, wy, wx))
     else
         nbins = max(length(sx), length(sy))
-        step = (hi - lo) / (nbins - 1)
+        # A large offset can round interior grid points onto an endpoint.
+        # Translate the support if the spacing is smaller than one ulp there.
+        if span / (nbins - 1) < max(eps(lo), eps(hi))
+            sx, sy = sx .- lo, sy .- lo
+            lo, hi = 0.0, span
+        end
+        grid = range(lo, hi; length=nbins)
         cw_x = cumsum(wx)
         cw_y = cumsum(wy)
-        px = [_ewcdf_at(sx, cw_x, wx_sum, lo + (b - 1) * step)
-              for b in 1:nbins]
-        qx = [_ewcdf_at(sy, cw_y, wy_sum, lo + (b - 1) * step)
-              for b in 1:nbins]
-        bins = fill(step, nbins)
+        px = [_ewcdf_at(sx, cw_x, wx_sum, v) for v in grid]
+        qx = [_ewcdf_at(sy, cw_y, wy_sum, v) for v in grid]
+        bins = fill(step(grid), nbins)
+        residual = nothing
     end
-    px_int = sum(px .* bins)
-    qx_int = sum(qx .* bins)
-    cjs_pq = 0.5 / log(2) * (qx_int - px_int)
-    cjs_qp = 0.5 / log(2) * (px_int - qx_int)
-    for i in eachindex(px, qx, bins)
+    divergence = bound = 0.0
+    for i in eachindex(bins)
         pxi, qxi, w = px[i], qx[i], bins[i]
-        # Terms with a zero outer mass are NaN (`0 * -Inf`) and dropped in R
-        # by `na.rm = TRUE`; skip them rather than special-casing the log.
-        pxi > 0 && (cjs_pq += w * pxi * (log2(pxi) - log2((pxi + qxi) / 2)))
-        qxi > 0 && (cjs_qp += w * qxi * (log2(qxi) - log2((qxi + pxi) / 2)))
+        difference = isnothing(residual) ? pxi - qxi :
+            fma(-qxi, last(residual), residual[i]) / wx_sum
+        divergence += w * _cjs_bin(pxi, qxi, difference)
+        bound += w * (pxi + qxi)
     end
-    bound = px_int + qx_int
     # Zero bound happens only on the identical-support path, where it means
     # both weight vectors concentrate on the final draw: two point masses at
     # the same point, distance 0. (R priorsense NaNs here, like the constant
     # case above.)
     bound > 0 || return 0.0
-    # The sum is mathematically nonnegative (it is a divergence), but
-    # near-identical inputs can push it a few ulps below zero; R priorsense
-    # NaNs there via sqrt. Clamp: a divergence of -1e-16 is 0.
-    sqrt(max((cjs_pq + cjs_qp) / bound, 0.0))
+    sqrt(divergence / bound)
 end
 
 function _cjs_weights(w, n::Int, what::String)
@@ -72,9 +89,10 @@ function _cjs_weights(w, n::Int, what::String)
         "cjs_dist: $what has $(length(wv)) weights for $n draws"))
     all(isfinite, wv) || throw(ArgumentError("cjs_dist: $what must be finite"))
     all(>=(0), wv) || throw(ArgumentError("cjs_dist: $what must be nonnegative"))
-    maximum(wv) > 0 || throw(ArgumentError("cjs_dist: $what is all zero"))
-    # Normalize after scaling to avoid overflow for finite, large input weights.
-    wv ./= maximum(wv)
+    largest = maximum(wv)
+    largest > 0 || throw(ArgumentError("cjs_dist: $what is all zero"))
+    # A power-of-two scale avoids overflow without rounding nearby weights.
+    wv .= ldexp.(wv, -exponent(largest))
     wv
 end
 
@@ -86,8 +104,8 @@ priorsense `cjs_dist` (base-2 logs, upper-bound normalisation, square-root
 metric, unsigned max over `x`/`-x`). Weights default to uniform. `x` and `y`
 are usually the SAME posterior draws with uniform versus power-scaling
 weights, in which case the weighted-ECDF fast path applies. Unequal supports
-use the priorsense equally spaced grid with `max(length(x), length(y))` bins;
-this is a finite-sample approximation to the continuous distance.
+use an equally spaced grid with `max(length(x), length(y))` bins including
+both endpoints. This approximates the continuous distance.
 
 Inputs must be finite with at least two draws each; weights must be finite,
 nonnegative, and not all zero. A point mass compared against itself is

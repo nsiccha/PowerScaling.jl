@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.2
+
+- Stabilize CJS distances for nearly equal distributions so rounding in
+  the divergence no longer dominates sensitivity at powers close to one.
+- Include both endpoints of the grid when comparing different supports.
+- Center log densities before scaling to preserve normalized weights under
+  large common offsets.
+- Warn and use normalized unsmoothed ratios when the Pareto fit returns a
+  nonfinite shape. The affected component remains unreliable.
+- Derive default names from the column indices of Base views without
+  requiring OffsetArrays.
+
 ## 0.1.1
 
 - Recognize nonconstant log-density components by distinct values, including

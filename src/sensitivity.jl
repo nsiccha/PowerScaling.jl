@@ -11,6 +11,20 @@ function _positive_reff(reff)
     return r
 end
 
+# Center at the largest log ratio before multiplication. For opposite finite
+# extremes only, the difference can overflow even when the scaled result fits.
+function _log_ratios(component, delta)
+    lo, hi = extrema(component)
+    lo == hi && throw(ArgumentError("log_component is constant; power-scaling cannot diagnose sensitivity"))
+    reference = delta > 0 ? hi : lo
+    return map(component) do x
+        d = x - reference
+        ratio = isfinite(d) ? delta * d : delta * x - delta * reference
+        isfinite(ratio) || throw(ArgumentError("power-scaling log ratios overflowed"))
+        ratio
+    end
+end
+
 """
     powerscale_weights(log_component; alpha, reff=1.0)
 
@@ -21,9 +35,11 @@ joint log-density per posterior draw, in draw order. Additive constants cancel.
 the inverse importance ratios, as in `PSIS.psis` (1 for independent draws).
 
 Returns a named tuple with normalized `weights`, normalized `log_weights`,
-`pareto_k`, `tail_length`, `ess`, and `alpha`. ESS is `reff / sum(abs2, weights)`;
-it is descriptive only when the Pareto fit is reliable. A nonfinite Pareto-k
-or a value above 0.7 signals unreliable reweighting. PSIS warnings are retained.
+`pareto_k`, `tail_length`, `ess`, and `alpha`. ESS is `reff / sum(abs2, weights)`.
+A nonfinite Pareto-k or a value above 0.7 signals unreliable reweighting.
+If the tail fit returns a nonfinite shape (for example, with tied ratios),
+the function warns and returns normalized unsmoothed ratios and their ESS.
+These are descriptive only. PSIS warnings are retained.
 
 At `alpha == 1`, returns uniform weights, `pareto_k = -Inf`, `tail_length = 0`,
 and `ess = reff * length(log_component)`. Otherwise at least 21 draws and a
@@ -43,15 +59,20 @@ function powerscale_weights(log_component::AbstractVector; alpha::Real, reff::Re
                 tail_length=0, ess=r * n, alpha=a)
     end
     n >= 21 || throw(ArgumentError("power-scaling requires at least 21 draws"))
-    maximum(component) != minimum(component) ||
-        throw(ArgumentError("log_component is constant; power-scaling cannot diagnose sensitivity"))
-    ratios = (a - 1) .* component
-    all(isfinite, ratios) || throw(ArgumentError("power-scaling log ratios overflowed"))
+    ratios = _log_ratios(component, a - 1)
     result = PSIS.psis(ratios, r; normalize=true)
     result.tail_length >= 5 || throw(ArgumentError("PSIS needs a tail of at least five draws; collect more draws for this reff"))
-    return (; log_weights=vec(result.log_weights), weights=vec(result.weights),
-            pareto_k=Float64(result.pareto_shape), tail_length=result.tail_length,
-            ess=Float64(PSIS.ess_is(result; bad_shape_nan=false)), alpha=a)
+    pareto_k = Float64(result.pareto_shape)
+    if isfinite(pareto_k)
+        log_weights = vec(result.log_weights)
+    else
+        @warn "PSIS tail fit failed. Using normalized unsmoothed ratios. Reweighting is unreliable." alpha=a pareto_k
+        log_weights = ratios .- logsumexp(ratios)
+    end
+    weights = exp.(log_weights)
+    sum(weights) ≈ 1 || error("power-scaling weights failed to normalize")
+    return (; log_weights, weights, pareto_k, tail_length=result.tail_length,
+            ess=Float64(PSIS.ess_is(weights; reff=r)), alpha=a)
 end
 
 """
@@ -117,20 +138,24 @@ end
 
 """
     powerscale_sensitivity(draws, log_prior, log_lik;
-        names=Symbol.("x" .* string.(1:size(draws, 2))), variables=nothing,
+        names=[Symbol("x", i) for i in collect(axes(draws, 2))], variables=nothing,
         lower_alpha=0.99, upper_alpha=1.01, threshold=0.05, reff=1.0)
     powerscale_sensitivity(draws, log_prior, log_lik, names; kwargs...)
 
 Prior and likelihood sensitivity following Kallioinen et al. (2024).
 `draws` is a matrix with one draw per row and one variable per column;
 `log_prior` and `log_lik` contain the joint log densities for those same draws.
-`names` labels the columns; `variables` selects and orders names (default: all).
+`names` labels columns in order. Defaults use the actual column indices,
+e.g. `[:x1, :x2]` for columns `1:2` and `[:x2, :x3]` for a view with axes
+`2:3` along the second dimension. `variables` selects and orders names (default: all).
 The optional fourth positional argument is equivalent to the `names` keyword.
 
 For each component, PSIS reweights draws at `lower_alpha` and `upper_alpha`.
 The sensitivity is the mean of the one-sided CJS distance gradients:
 `(D_lower / -log2(lower_alpha) + D_upper / log2(upper_alpha)) / 2`.
 Require `0 < lower_alpha < 1 < upper_alpha` and a finite nonnegative threshold.
+Choose powers far enough from one that the change in weights is representable
+in Float64. Pareto-k cannot detect a change lost to rounding.
 `reff` is passed to all four PSIS fits; use 1 for independent draws. When the
 four inverse-ratio efficiencies differ, supply their conservative minimum.
 The lower-level [`powerscale_weights`](@ref) accepts a separate value per call.
@@ -143,7 +168,7 @@ the returned [`PowerscaleSensitivity`](@ref).
 """
 function powerscale_sensitivity(draws::AbstractMatrix, log_prior::AbstractVector,
                                 log_lik::AbstractVector;
-                                names=[Symbol("x", i) for i in axes(draws, 2)],
+                                names=[Symbol("x", i) for i in collect(axes(draws, 2))],
                                 variables=nothing, lower_alpha::Real=0.99,
                                 upper_alpha::Real=1.01, threshold::Real=0.05,
                                 reff::Real=1.0)
