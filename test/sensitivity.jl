@@ -40,6 +40,59 @@
               (bad.pareto_k.prior_lower, bad.pareto_k.prior_upper))
 end
 
+@testset "Density offsets cancel before applying the power" begin
+    component = vcat(zeros(70), fill(2.0, 30))
+    for alpha in (0.25, 2.0)
+        reference = powerscale_weights(component; alpha)
+        @test isfinite(reference.pareto_k)
+        for offset in (-2.0^53, 2.0^53)
+            shifted = component .+ offset
+            @test shifted .- offset == component
+            result = powerscale_weights(shifted; alpha)
+            @test sum(result.weights) ≈ 1
+            @test exp.(result.log_weights) == result.weights
+            @test result.weights == reference.weights
+            @test result.log_weights == reference.log_weights
+            @test result.pareto_k == reference.pareto_k
+            @test result.ess == reference.ess
+        end
+    end
+    # Subtracting these finite endpoints overflows, their scaled difference fits.
+    m = floatmax(Float64)
+    wide = repeat([-m, m], 50)
+    for alpha in (0.75, 1.25)
+        result = powerscale_weights(wide; alpha)
+        @test sum(result.weights) ≈ 1
+        @test minimum(result.log_weights) ≈ -m / 2
+        @test result.weights == exp.(result.log_weights)
+        @test argmax(result.weights) == (alpha < 1 ? 1 : 2)
+    end
+    @test_throws ArgumentError powerscale_weights(wide; alpha=3)
+end
+
+@testset "Failed Pareto fits preserve raw ratios" begin
+    x = vcat(zeros(90), ones(10))
+    raw = exp.(0.01 .* x)
+    expected = raw ./ sum(raw)
+    perm = randperm(Xoshiro(91), length(x))
+    for shift in (-100.0, 0.0, 100.0), order in (eachindex(x), perm)
+        component = x[order] .+ shift
+        result = @test_logs (:warn, r"unsmoothed") powerscale_weights(component; alpha=1.01, reff=0.5)
+        @test !isfinite(result.pareto_k)
+        @test result.weights ≈ expected[order]
+        @test result.log_weights ≈ log.(expected[order])
+        @test length(unique(result.weights)) == 2
+        @test result.ess ≈ 0.5 / sum(abs2, expected)
+        @test component == x[order] .+ shift
+    end
+    y = collect(range(-2.0, 3.0; length=100))
+    s = @test_logs (:warn, r"unsmoothed") match_mode=:any powerscale_sensitivity(reshape(y, :, 1), x, -y.^2)
+    @test !isfinite(s.pareto_k.prior_upper)
+    @test s.reliable == (prior=false, likelihood=true)
+    @test all(isfinite, s.prior)
+    @test all(isfinite, s.likelihood)
+end
+
 @testset "Nonconstant components below machine epsilon" begin
     x = collect(range(-1.0, 1.0; length=100))
     component = -x.^2
@@ -54,6 +107,27 @@ end
     @test result.ess ≈ expected.ess
     @test tiny == before
     @test_throws ArgumentError powerscale_weights(fill(1e-20, 100); alpha=1e20)
+end
+
+@testset "Diagnoses for powers close to one" begin
+    z = randn(Xoshiro(42), 4_000)
+    for (weak, h) in ((true, 1e-8), (false, 1e-9), (false, 1e-14))
+        x = weak ? z ./ sqrt(1.01) : 1 .+ z ./ sqrt(2)
+        lp = -x.^2 ./ 2
+        ll = weak ? lp ./ 100 : -(x .- 2).^2 ./ 2
+        s = powerscale_sensitivity(reshape(x, :, 1), lp, ll; lower_alpha=1-h, upper_alpha=1+h)
+        @test all(s.reliable)
+        @test only(s.diagnosis) == (weak ? :strong_prior_weak_likelihood : :prior_data_conflict)
+        setprecision(256) do
+            for (component, score) in ((lp, only(s.prior)), (ll, only(s.likelihood)))
+                reference = mean((s.lower_alpha, s.upper_alpha)) do alpha
+                    weights = powerscale_weights(component; alpha).weights
+                    reference_cjs(x, weights) / abs(log2(BigFloat(alpha)))
+                end
+                @test score ≈ reference rtol=1e-10
+            end
+        end
+    end
 end
 
 @testset "Conjugate Normal posterior and analytic CJS gradient" begin
