@@ -130,12 +130,6 @@ function _select_variables(draws, names, variables)
     return selected, indices
 end
 
-# All four perturbations share each variable's support and sorting permutation.
-function _reweighted_distance(x, uniform, w)
-    return max(_cjs_onesided(x, uniform, x, w),
-               _cjs_onesided(-reverse(x), uniform, -reverse(x), reverse(w)))
-end
-
 """
     powerscale_sensitivity(draws, log_prior, log_lik;
         names=[Symbol("x", i) for i in collect(axes(draws, 2))], variables=nothing,
@@ -191,11 +185,10 @@ function powerscale_sensitivity(draws::AbstractMatrix, log_prior::AbstractVector
     uniform = fill(1.0 / n, n)
     for (j, i) in enumerate(indices)
         x = _finite_vector(view(draws, :, i), "draws")
-        order = sortperm(x)
-        x = x[order]
+        support = _cjs_support(x)
         for (lower, upper, output) in ((p_lo, p_hi, prior), (l_lo, l_hi, likelihood))
-            d_lo = _reweighted_distance(x, uniform, lower.weights[order])
-            d_hi = _reweighted_distance(x, uniform, upper.weights[order])
+            d_lo = _cjs_distance(support, uniform, support, lower.weights)
+            d_hi = _cjs_distance(support, uniform, support, upper.weights)
             output[j] = (d_lo / -log2(lo) + d_hi / log2(hi)) / 2
         end
     end

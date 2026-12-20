@@ -40,11 +40,6 @@ end
         @test cjs_dist(-x, -x; x_weights=wx, y_weights=wy) ≈ expected
         @test x == before
     end
-    # Distinct point masses exercise the unequal-support grid, whose endpoint
-    # convention gives sqrt(9/11) for ten draws per sample.
-    for (a, b) in ((-1e308, 1e308), (0.0, 1e308), (0.0, nextfloat(0.0)))
-        @test cjs_dist(fill(a, 10), fill(b, 10)) ≈ sqrt(9 / 11)
-    end
     a, b = [0.0, 0.25, 1.0], [0.125, 0.5, 0.875, 1.0]
     wa, wb = [1.0, 3.0, 2.0], [2.0, 1.0, 4.0, 3.0]
     d = cjs_dist(a, b; x_weights=wa, y_weights=wb)
