@@ -4,16 +4,13 @@
     @test cjs_dist(x, x; x_weights=[0.2, 0.8], y_weights=[0.8, 0.2]) ≈ expected
     @test cjs_dist(x, x) == 0
     @test cjs_dist(fill(2.0, 10), fill(2.0, 10)) == 0
-    # priorsense's unequal-support grid includes the final endpoint: nine
-    # bins have CDFs (1,0), one has (1,1), hence normalized divergence 9/11.
-    @test cjs_dist(fill(1.0, 10), fill(2.0, 10)) ≈ sqrt(9 / 11)
     @test cjs_dist(x, x; x_weights=[1.0, 0.0], y_weights=[0.0, 1.0]) ≈ 1
 
     rng = Xoshiro(481)
     a, b = randn(rng, 501), 0.3 .+ randn(rng, 703)
     wa, wb = rand(rng, 501), rand(rng, 703)
     inputs = deepcopy((a, b, wa, wb))
-    d = cjs_dist(a, b; x_weights=wa, y_weights=wb)
+    d = @inferred cjs_dist(a, b; x_weights=wa, y_weights=wb)
     @test 0 < d < 1
     @test d ≈ cjs_dist(b, a; x_weights=wb, y_weights=wa)
     @test d ≈ cjs_dist(-a, -b; x_weights=wa, y_weights=wb)
@@ -22,10 +19,13 @@
     @test (a, b, wa, wb) == inputs
 
     tied = [0.0, 0.0, 1.0, 2.0, 2.0]
-    weights = [1.0, 2.0, 3.0, 4.0, 5.0]
+    weights = collect(1.0:5.0)
     permutation = [5, 2, 4, 1, 3]
-    @test cjs_dist(tied, tied; y_weights=weights) ≈
-          cjs_dist(tied[permutation], tied[permutation]; y_weights=weights[permutation])
+    d_tied = @inferred cjs_dist(tied, tied; y_weights=weights)
+    @test d_tied ≈ cjs_dist(tied[permutation], tied[permutation]; y_weights=weights[permutation])
+    @test d_tied ≈ cjs_dist(tied, tied[permutation]; y_weights=weights[permutation])
+    @test d_tied ≈ cjs_dist(-tied, -tied; y_weights=weights)
+    @test weights == 1:5
     @test_throws ArgumentError cjs_dist([1.0], x)
     @test_throws ArgumentError cjs_dist([NaN, 1.0], x)
     @test_throws ArgumentError cjs_dist(x, x; y_weights=[-1, 2])
@@ -52,6 +52,10 @@ end
 
 @testset "Near-equal CDFs and the change of bin formula" begin
     setprecision(256) do
+        # Only the reflected direction sees a large relative difference at the upper tie.
+        tied = [3.0, 1.0, 1.0, 3.0, 2.0]
+        weights = [0.01, 2.0, 1.0, 0.02, 2.0]
+        @test cjs_dist(tied, tied; y_weights=weights) ≈ reference_cjs(tied, weights)
         x = [0.0, 1.0]
         w = [0.5 + 1e-10, 0.5 - 1e-10]
         @test cjs_dist(x, x; y_weights=w) ≈ reference_cjs(x, w) rtol=2e-15
@@ -69,9 +73,10 @@ end
 end
 
 @testset "Inclusive grid on different supports" begin
-    for n in (2, 10, 50), (a, b) in ((0.0, 1.0), (-1.0, 0.2), (4.0, 5.2),
-                                     (-1e308, 1e308), (0.0, nextfloat(0.0)),
-                                     (1.0, nextfloat(1.0)))
+    # Distinct point masses give n-1 bins with CDFs (1,0) and one with (1,1).
+    for n in (2, 10, 50), (a, b) in ((0.0, 1.0), (1.0, 2.0), (-1.0, 0.2), (4.0, 5.2),
+                                     (-1e308, 1e308), (0.0, 1e308),
+                                     (0.0, nextfloat(0.0)), (1.0, nextfloat(1.0)))
         x, y = fill(a, n), fill(b, n)
         expected = sqrt((n - 1) / (n + 1))
         @test cjs_dist(x, y) ≈ expected

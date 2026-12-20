@@ -1,8 +1,12 @@
-# Weighted ECDF of ASCENDING `sx` with aligned weights at `v` (right
-# continuous, matching priorsense `ewcdf`). `cw` is the cumulative weight
-# vector, so each query is a binary search, not a scan.
-_ewcdf_at(sx::Vector{Float64}, cw::Vector{Float64}, total::Float64, v::Float64) =
-    (i = searchsortedlast(sx, v); i == 0 ? 0.0 : cw[i] / total)
+# Right-continuous weighted ECDF on a grid. Capture the final sorted
+# support here, after any translation in _cjs_onesided.
+function _ewcdf(sx, weights, total, grid)
+    cw = cumsum(weights)
+    return map(grid) do v
+        i = searchsortedlast(sx, v)
+        i == 0 ? 0.0 : cw[i] / total
+    end
+end
 
 # Combine the two directions within a bin. With t = (p-q)/(p+q), the
 # weighted logs of 1±t reduce to two terms of order t² near equality.
@@ -59,10 +63,8 @@ function _cjs_onesided(sx::Vector{Float64}, wx::Vector{Float64},
             lo, hi = 0.0, span
         end
         grid = range(lo, hi; length=nbins)
-        cw_x = cumsum(wx)
-        cw_y = cumsum(wy)
-        px = [_ewcdf_at(sx, cw_x, wx_sum, v) for v in grid]
-        qx = [_ewcdf_at(sy, cw_y, wy_sum, v) for v in grid]
+        px = _ewcdf(sx, wx, wx_sum, grid)
+        qx = _ewcdf(sy, wy, wy_sum, grid)
         bins = fill(step(grid), nbins)
         residual = nothing
     end
@@ -114,23 +116,31 @@ distance 0.0 (R priorsense returns NaN there, an arithmetic artifact).
 function cjs_dist(x::AbstractVector, y::AbstractVector;
                       x_weights=nothing, y_weights=nothing)
     xv = Float64.(vec(collect(x)))
-    yv = Float64.(vec(collect(y)))
+    yv = x === y ? xv : Float64.(vec(collect(y)))
     length(xv) >= 2 || throw(ArgumentError("cjs_dist needs at least two draws in `x`"))
     length(yv) >= 2 || throw(ArgumentError("cjs_dist needs at least two draws in `y`"))
     all(isfinite, xv) || throw(ArgumentError("cjs_dist needs finite draws in `x`"))
     all(isfinite, yv) || throw(ArgumentError("cjs_dist needs finite draws in `y`"))
     wx = _cjs_weights(x_weights, length(xv), "`x_weights`")
     wy = _cjs_weights(y_weights, length(yv), "`y_weights`")
-    # The unsigned max needs its OWN sort: negating a sorted vector reverses
-    # it, and the one-sided body requires ascending inputs (priorsense
-    # re-sorts inside each call for the same reason).
-    fwd = _cjs_sorted(xv, wx, yv, wy)
-    bwd = _cjs_sorted(-xv, wx, -yv, wy)
-    max(_cjs_onesided(fwd...), _cjs_onesided(bwd...))
+    sx = _cjs_support(xv)
+    sy = xv === yv ? sx : _cjs_support(yv)
+    return _cjs_distance(sx, wx, sy, wy)
 end
 
-function _cjs_sorted(xv::Vector{Float64}, wx::Vector{Float64},
-                          yv::Vector{Float64}, wy::Vector{Float64})
-    ox, oy = sortperm(xv), sortperm(yv)
-    (xv[ox], wx[ox], yv[oy], wy[oy])
+# Sorting once gives both ascending supports. A sensitivity summary
+# reuses them for all four perturbations of each variable.
+function _cjs_support(x)
+    order = sortperm(x)
+    forward = x[order]
+    backward = -(@view forward[end:-1:1])
+    return (; order, forward, backward)
+end
+
+function _cjs_distance(sx, wx, sy, wy)
+    # Only reverse the private, permuted copies of the weights.
+    ax, ay = wx[sx.order], wy[sy.order]
+    fwd = _cjs_onesided(sx.forward, ax, sy.forward, ay)
+    bwd = _cjs_onesided(sx.backward, reverse!(ax), sy.backward, reverse!(ay))
+    return max(fwd, bwd)
 end
