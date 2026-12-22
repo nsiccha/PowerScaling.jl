@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.3
+
+- Lower the Pareto-k limit behind `reliable` for small samples to
+  `min(1 - 1/log10(n), 0.7)` for `n` draws, as in R `priorsense`. Fits with
+  fewer than about 2,150 draws can newly report an unreliable component.
+- Count the mass on both grid endpoints for every pair of different supports,
+  including those where rounding moved an endpoint of the grid.
+
 ## 0.1.2
 
 - Stabilize CJS distances for nearly equal distributions so rounding in

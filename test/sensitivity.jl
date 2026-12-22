@@ -41,6 +41,17 @@
               (bad.pareto_k.prior_lower, bad.pareto_k.prior_upper))
 end
 
+@testset "Reliability limit depends on the number of draws" begin
+    # The upper tilt has ratios (1 - x)^-0.62, so its Pareto shape is near 0.62.
+    # That is reliable for 4,000 draws (limit 0.7) but not for 100 (limit 0.5).
+    for (n, reliable) in ((100, false), (4_000, true))
+        x = ((1:n) .- 0.5) ./ n
+        s = powerscale_sensitivity(reshape(x, :, 1), -62log.(1 .- x), -x.^2 ./ 2)
+        @test 0.5 < s.pareto_k.prior_upper < 0.7
+        @test s.reliable == (prior=reliable, likelihood=true)
+    end
+end
+
 @testset "Density offsets cancel before applying the power" begin
     component = vcat(zeros(70), fill(2.0, 30))
     for alpha in (0.25, 2.0)
