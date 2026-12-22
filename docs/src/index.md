@@ -35,7 +35,9 @@ likelihood response flags potential strong-prior/weak-likelihood behavior.
 These are diagnostic indications, not hypothesis tests.
 
 Inspect all four `pareto_k` values and `reliable`. A nonfinite k or k above
-0.7 means reweighting is unreliable. Do not interpret that component's
+`min(1 - 1/log10(n), 0.7)` for `n` draws means reweighting is unreliable. This
+is the limit of R `priorsense`: 0.5 for 100 draws, 0.67 for 1,000 and 0.7 from
+about 2,150 draws. Do not interpret that component's
 sensitivity as evidence either way. If the Pareto fit returns a nonfinite k,
 for example with tied ratios, PowerScaling warns and uses normalized raw
 importance ratios for that perturbation. The other component keeps its own
@@ -46,7 +48,7 @@ Moment matching and refitting are outside this package.
 
 PowerScaling is unregistered. Install the latest reviewed release
 commit from `https://github.com/nsiccha/PowerScaling.jl`; pin its commit in the
-consumer's resolver and use `[compat] PowerScaling = "0.1.2"`.
+consumer's resolver and use `[compat] PowerScaling = "0.1.3"`.
 Julia 1.10 users need `Pkg.add(url=..., rev=...)` or `Pkg.develop(path=...)`;
 Julia 1.11+ also supports a corresponding `[sources.PowerScaling]` entry.
 

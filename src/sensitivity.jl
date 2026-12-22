@@ -29,7 +29,8 @@ the inverse importance ratios, as in `PSIS.psis` (1 for independent draws).
 
 Returns a named tuple with normalized `weights`, normalized `log_weights`,
 `pareto_k`, `tail_length`, `ess`, and `alpha`. ESS is `reff / sum(abs2, weights)`.
-A nonfinite Pareto-k or a value above 0.7 signals unreliable reweighting.
+A nonfinite Pareto-k or a value above `min(1 - 1/log10(n), 0.7)` for `n` draws
+signals unreliable reweighting (Vehtari et al., 2024). PSIS warns only above 0.7.
 If the tail fit returns a nonfinite shape (for example, with tied ratios),
 the function warns and returns normalized unsmoothed ratios and their ESS.
 These are descriptive only. PSIS warnings are retained.
@@ -69,6 +70,9 @@ function powerscale_weights(log_component::AbstractVector; alpha::Real, reff::Re
             ess=Float64(PSIS.ess_is(weights; reff=r)), alpha=a)
 end
 
+# Largest Pareto-k with reliable estimates from n draws (Vehtari et al., 2024).
+_pareto_k_limit(n) = min(1 - inv(log10(n)), 0.7)
+
 """
     PowerscaleSensitivity
 
@@ -80,8 +84,10 @@ or `:none`. These are potential concerns, not hypothesis tests.
 
 `pareto_k` contains `prior_lower`, `prior_upper`, `likelihood_lower`, and
 `likelihood_upper`. `reliable.prior` and `reliable.likelihood` indicate whether
-both Pareto-k values for that component are finite and ≤ 0.7. These flags
-assess importance sampling, not convergence of the input posterior draws.
+both Pareto-k values for that component are finite and at most
+`min(1 - 1/log10(n), 0.7)` for `n` draws, as in R `priorsense`. The limit is
+0.5 for 100 draws and 0.7 from about 2,150 draws. These flags assess
+importance sampling, not convergence of the input posterior draws.
 Unreliable sensitivities remain visible and must not be interpreted as evidence
 of sensitivity or its absence.
 """
@@ -194,8 +200,9 @@ function powerscale_sensitivity(draws::AbstractMatrix, log_prior::AbstractVector
            prior_upper=components.prior.upper.pareto_k,
            likelihood_lower=components.likelihood.lower.pareto_k,
            likelihood_upper=components.likelihood.upper.pareto_k)
+    limit = _pareto_k_limit(n)
     reliable = map(components) do c
-        all(k -> isfinite(k) && k <= 0.7, (c.lower.pareto_k, c.upper.pareto_k))
+        all(k -> isfinite(k) && k <= limit, (c.lower.pareto_k, c.upper.pareto_k))
     end
     return PowerscaleSensitivity(selected, prior, likelihood, diagnosis, k, reliable, cutoff, lo, hi)
 end
