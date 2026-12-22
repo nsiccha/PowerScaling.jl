@@ -83,6 +83,11 @@ end
         @test cjs_dist(y, x) ≈ expected
         @test cjs_dist(-x, -y) ≈ expected
     end
+    # range(a, b; length=48) starts above a and would drop its point mass there.
+    a, b = -1.1058813857138572, -1.1052773899273087
+    for (p, q) in ((a, b), (b, a), (-a, -b))
+        @test cjs_dist(fill(p, 48), fill(q, 48)) ≈ sqrt(47 / 49)
+    end
     # A tie at the middle grid point must be included in the right-continuous CDF.
     expected = sqrt((2/3 + log2(1.5) + log2(0.5)/3) / 4)
     @test cjs_dist([0, 0, 1], [1, 2, 2]) ≈ expected

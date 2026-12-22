@@ -1,3 +1,11 @@
+# A private, one-based Float64 copy of any finite collection of known length.
+function _finite_vector(x, label)
+    v = copyto!(Vector{Float64}(undef, length(x)), x)
+    isempty(v) && throw(ArgumentError("$label must not be empty"))
+    all(isfinite, v) || throw(ArgumentError("$label must contain only finite values"))
+    return v
+end
+
 # Right-continuous weighted ECDF on a grid. Capture the final sorted
 # support here, after any translation in _cjs_onesided.
 function _ewcdf(sx, weights, total, grid)
@@ -62,10 +70,14 @@ function _cjs_onesided(sx::Vector{Float64}, wx::Vector{Float64},
             sx, sy = sx .- lo, sy .- lo
             lo, hi = 0.0, span
         end
-        grid = range(lo, hi; length=nbins)
+        # A range can round its first or last element past an endpoint, which
+        # would drop the mass sitting exactly there.
+        spacing = range(lo, hi; length=nbins)
+        grid = collect(spacing)
+        grid[begin], grid[end] = lo, hi
         px = _ewcdf(sx, wx, wx_sum, grid)
         qx = _ewcdf(sy, wy, wy_sum, grid)
-        bins = fill(step(grid), nbins)
+        bins = fill(step(spacing), nbins)
         residual = nothing
     end
     divergence = bound = 0.0
@@ -84,15 +96,15 @@ function _cjs_onesided(sx::Vector{Float64}, wx::Vector{Float64},
     sqrt(divergence / bound)
 end
 
-function _cjs_weights(w, n::Int, what::String)
+function _cjs_weights(w, n::Int, label)
     isnothing(w) && return fill(1.0 / n, n)
-    wv = Float64.(vec(collect(w)))
-    length(wv) == n || throw(DimensionMismatch(
-        "cjs_dist: $what has $(length(wv)) weights for $n draws"))
-    all(isfinite, wv) || throw(ArgumentError("cjs_dist: $what must be finite"))
-    all(>=(0), wv) || throw(ArgumentError("cjs_dist: $what must be nonnegative"))
+    collected = vec(collect(w))
+    length(collected) == n || throw(DimensionMismatch(
+        "$label has $(length(collected)) weights for $n draws"))
+    wv = _finite_vector(collected, label)
+    all(>=(0), wv) || throw(ArgumentError("$label must be nonnegative"))
     largest = maximum(wv)
-    largest > 0 || throw(ArgumentError("cjs_dist: $what is all zero"))
+    largest > 0 || throw(ArgumentError("$label is all zero"))
     # A power-of-two scale avoids overflow without rounding nearby weights.
     wv .= ldexp.(wv, -exponent(largest))
     wv
@@ -115,24 +127,20 @@ distance 0.0 (R priorsense returns NaN there, an arithmetic artifact).
 """
 function cjs_dist(x::AbstractVector, y::AbstractVector;
                       x_weights=nothing, y_weights=nothing)
-    xv = Float64.(vec(collect(x)))
-    yv = x === y ? xv : Float64.(vec(collect(y)))
-    length(xv) >= 2 || throw(ArgumentError("cjs_dist needs at least two draws in `x`"))
-    length(yv) >= 2 || throw(ArgumentError("cjs_dist needs at least two draws in `y`"))
-    all(isfinite, xv) || throw(ArgumentError("cjs_dist needs finite draws in `x`"))
-    all(isfinite, yv) || throw(ArgumentError("cjs_dist needs finite draws in `y`"))
-    wx = _cjs_weights(x_weights, length(xv), "`x_weights`")
-    wy = _cjs_weights(y_weights, length(yv), "`y_weights`")
-    sx = _cjs_support(xv)
-    sy = xv === yv ? sx : _cjs_support(yv)
+    sx = _cjs_support(x, "x")
+    sy = x === y ? sx : _cjs_support(y, "y")
+    wx = _cjs_weights(x_weights, length(x), "x_weights")
+    wy = _cjs_weights(y_weights, length(y), "y_weights")
     return _cjs_distance(sx, wx, sy, wy)
 end
 
-# Sorting once gives both ascending supports. A sensitivity summary
-# reuses them for all four perturbations of each variable.
-function _cjs_support(x)
-    order = sortperm(x)
-    forward = x[order]
+# Validating and sorting once gives both ascending supports. A sensitivity
+# summary reuses them for all four perturbations of each variable.
+function _cjs_support(x, label)
+    v = _finite_vector(x, label)
+    length(v) >= 2 || throw(ArgumentError("$label must contain at least two draws"))
+    order = sortperm(v)
+    forward = v[order]
     backward = -(@view forward[end:-1:1])
     return (; order, forward, backward)
 end
