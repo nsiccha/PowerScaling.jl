@@ -1,10 +1,3 @@
-function _finite_vector(x, label)
-    v = Float64.(collect(x))
-    isempty(v) && throw(ArgumentError("$label must not be empty"))
-    all(isfinite, v) || throw(ArgumentError("$label must contain only finite values"))
-    return v
-end
-
 function _positive_reff(reff)
     r = Float64(reff)
     isfinite(r) && r > 0 || throw(ArgumentError("reff must be finite and positive"))
@@ -42,9 +35,9 @@ the function warns and returns normalized unsmoothed ratios and their ESS.
 These are descriptive only. PSIS warnings are retained.
 
 At `alpha == 1`, returns uniform weights, `pareto_k = -Inf`, `tail_length = 0`,
-and `ess = reff * length(log_component)`. Otherwise at least 21 draws and a
-nonconstant component are required, and the PSIS tail must have at least five
-draws. Constant components cannot diagnose sensitivity by power-scaling.
+and `ess = reff * length(log_component)`. Otherwise PSIS needs at least five
+tail draws, which takes 21 draws or more, and the component must not be
+constant. Constant components cannot diagnose sensitivity by power-scaling.
 Inputs are never modified.
 """
 function powerscale_weights(log_component::AbstractVector; alpha::Real, reff::Real=1.0)
@@ -58,10 +51,11 @@ function powerscale_weights(log_component::AbstractVector; alpha::Real, reff::Re
         return (; log_weights=fill(-log(n), n), weights, pareto_k=-Inf,
                 tail_length=0, ess=r * n, alpha=a)
     end
-    n >= 21 || throw(ArgumentError("power-scaling requires at least 21 draws"))
     ratios = _log_ratios(component, a - 1)
     result = PSIS.psis(ratios, r; normalize=true)
-    result.tail_length >= 5 || throw(ArgumentError("PSIS needs a tail of at least five draws; collect more draws for this reff"))
+    result.tail_length >= 5 || throw(ArgumentError(
+        "PSIS needs at least five tail draws, but $n draws at reff=$r give " *
+        "$(result.tail_length). Supply at least 21 draws, or more for a large reff"))
     pareto_k = Float64(result.pareto_shape)
     if isfinite(pareto_k)
         log_weights = vec(result.log_weights)
@@ -177,30 +171,32 @@ function powerscale_sensitivity(draws::AbstractMatrix, log_prior::AbstractVector
     selected, indices = _select_variables(draws, names, variables)
     all(i -> all(isfinite, view(draws, :, i)), indices) ||
         throw(ArgumentError("selected draws must be finite"))
-    p_lo = powerscale_weights(log_prior; alpha=lo, reff=r)
-    p_hi = powerscale_weights(log_prior; alpha=hi, reff=r)
-    l_lo = powerscale_weights(log_lik; alpha=lo, reff=r)
-    l_hi = powerscale_weights(log_lik; alpha=hi, reff=r)
-    prior, likelihood = zeros(length(indices)), zeros(length(indices))
+    components = map((; prior=log_prior, likelihood=log_lik)) do component
+        (; lower=powerscale_weights(component; alpha=lo, reff=r),
+           upper=powerscale_weights(component; alpha=hi, reff=r),
+           sensitivity=zeros(length(indices)))
+    end
     uniform = fill(1.0 / n, n)
     for (j, i) in enumerate(indices)
-        x = _finite_vector(view(draws, :, i), "draws")
-        support = _cjs_support(x)
-        for (lower, upper, output) in ((p_lo, p_hi, prior), (l_lo, l_hi, likelihood))
-            d_lo = _cjs_distance(support, uniform, support, lower.weights)
-            d_hi = _cjs_distance(support, uniform, support, upper.weights)
-            output[j] = (d_lo / -log2(lo) + d_hi / log2(hi)) / 2
+        support = _cjs_support(view(draws, :, i), "draws")
+        for c in components
+            d_lo = _cjs_distance(support, uniform, support, c.lower.weights)
+            d_hi = _cjs_distance(support, uniform, support, c.upper.weights)
+            c.sensitivity[j] = (d_lo / -log2(lo) + d_hi / log2(hi)) / 2
         end
     end
+    prior, likelihood = components.prior.sensitivity, components.likelihood.sensitivity
     diagnosis = map(prior, likelihood) do p, l
         p >= cutoff && l >= cutoff ? :prior_data_conflict :
         p > cutoff && l < cutoff ? :strong_prior_weak_likelihood : :none
     end
-    k = (; prior_lower=p_lo.pareto_k, prior_upper=p_hi.pareto_k,
-           likelihood_lower=l_lo.pareto_k, likelihood_upper=l_hi.pareto_k)
-    good(a, b) = isfinite(a) && isfinite(b) && max(a, b) <= 0.7
-    reliable = (; prior=good(k.prior_lower, k.prior_upper),
-                  likelihood=good(k.likelihood_lower, k.likelihood_upper))
+    k = (; prior_lower=components.prior.lower.pareto_k,
+           prior_upper=components.prior.upper.pareto_k,
+           likelihood_lower=components.likelihood.lower.pareto_k,
+           likelihood_upper=components.likelihood.upper.pareto_k)
+    reliable = map(components) do c
+        all(k -> isfinite(k) && k <= 0.7, (c.lower.pareto_k, c.upper.pareto_k))
+    end
     return PowerscaleSensitivity(selected, prior, likelihood, diagnosis, k, reliable, cutoff, lo, hi)
 end
 

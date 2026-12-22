@@ -30,6 +30,7 @@
     @test_throws ArgumentError powerscale_weights(fill(1.0, 100); alpha=1.1)
     @test_throws ArgumentError powerscale_weights([NaN, 0.0]; alpha=1)
     @test_throws ArgumentError powerscale_weights(component[1:20]; alpha=1.1)
+    @test powerscale_weights(component[1:21]; alpha=1.1).tail_length == 5
     @test_throws ArgumentError powerscale_weights(component; alpha=1.1, reff=1e8)
 
     # A severe density tilt must remain visibly unreliable, not disappear.
