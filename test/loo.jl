@@ -48,7 +48,11 @@ end
 @testset "Finite high Pareto k is flagged and keeps its score" begin
     shapes = [0.2, 0.65, 0.3]
     small = @test_logs (:warn, r"above") psis_loo(exponential_loglik(400, shapes); reff=1)
-    @test small.pareto_k ≈ shapes atol=0.06
+    # R loo 2.10.1 on the same matrix, with r_eff = 1.
+    @test small.pareto_k ≈ [0.255103348164798, 0.617167279173254, 0.335608320582316] rtol=1e-6
+    @test small.pointwise ≈ [-0.223126808852212, -0.978771067513803, -0.355565242555286] rtol=1e-6
+    @test small.elpd ≈ -1.557463118921301 rtol=1e-6
+    @test small.se_elpd ≈ 0.698900452365061 rtol=1e-6
     @test small.reliable == [true, false, true]
     @test isempty(small.failed)
     @test small.pointwise[[1, 3]] ≈ log.(1 .- shapes[[1, 3]]) atol=0.002
