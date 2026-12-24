@@ -11,6 +11,7 @@
 - Add `loo_difference(a, b)` for the paired difference of two models and its
   standard error, with a check that both score the same observations in order.
 - Depend on PosteriorStats.jl and MCMCDiagnosticTools.jl. Sensitivity results are unchanged.
+  `[sources]` names the PosteriorStats commit that allows DocStringExtensions 0.10.
 
 ## 0.1.3
 

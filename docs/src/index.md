@@ -77,8 +77,10 @@ all(difference.reliable), difference.elpd_diff, difference.se_elpd_diff
 ```
 
 The difference is the first model minus the second, so a negative value favors
-the Beta(4, 4) prior. The exact value is -0.223 with a standard error of 0.514,
-much larger than the difference: ten tosses do not separate the two priors.
+the Beta(4, 4) prior. Its exact value is -0.223 with a standard error of 0.514.
+The estimate above differs because it uses 4,000 random draws per model. The
+standard error is much larger than the difference, so ten tosses do not
+separate the two priors.
 
 - With separate chains, `psis_loo` estimates the relative efficiency `reff` of
   each observation's likelihood. A **draws × observations** matrix of pooled
@@ -105,6 +107,12 @@ commit from `https://github.com/nsiccha/PowerScaling.jl`; pin its commit in the
 consumer's resolver and use `[compat] PowerScaling = "0.1.4"`.
 Julia 1.10 users need `Pkg.add(url=..., rev=...)` or `Pkg.develop(path=...)`;
 Julia 1.11+ also supports a corresponding `[sources.PowerScaling]` entry.
+
+Registered PosteriorStats 0.4.14 does not allow DocStringExtensions 0.10.
+PowerScaling's `[sources]` therefore names the commit of the open
+[PosteriorStats.jl#126](https://github.com/arviz-devs/PosteriorStats.jl/pull/126),
+which lifts that bound. Julia 1.10 ignores `[sources]`: if your environment
+needs DocStringExtensions 0.10 there, add PosteriorStats at that commit too.
 
 Run the package tests with `julia --project=. -e 'using Pkg; Pkg.test()'`.
 Independent reference checks are recorded in the repository validation directory.

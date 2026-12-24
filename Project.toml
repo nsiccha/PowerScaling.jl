@@ -10,6 +10,11 @@ PSIS = "ce719bf2-d5d0-4fb9-925d-10a81b42ad04"
 PosteriorStats = "7f36be82-ad55-44ba-a5c0-b8b5480d7aa5"
 Statistics = "10745b16-79ce-11e8-11f9-7d13ad32a3b2"
 
+# Allows DocStringExtensions 0.10 (arviz-devs/PosteriorStats.jl#126, unreleased).
+[sources.PosteriorStats]
+url = "https://github.com/arviz-devs/PosteriorStats.jl.git"
+rev = "7f4cec884aa29c487245eb08b447576bc2fb03f9"
+
 [compat]
 Distributions = "0.25"
 LogExpFunctions = "0.3, 1"
