@@ -111,8 +111,10 @@ Julia 1.11+ also supports a corresponding `[sources.PowerScaling]` entry.
 Registered PosteriorStats 0.4.14 does not allow DocStringExtensions 0.10.
 PowerScaling's `[sources]` therefore names the commit of the open
 [PosteriorStats.jl#126](https://github.com/arviz-devs/PosteriorStats.jl/pull/126),
-which lifts that bound. Julia 1.10 ignores `[sources]`: if your environment
-needs DocStringExtensions 0.10 there, add PosteriorStats at that commit too.
+which lifts that bound. Julia 1.13 follows this entry when you add PowerScaling
+by URL. Julia 1.11 and 1.12 follow it only after `Pkg.develop(path=...)`, and
+Julia 1.10 never does. Where it is not followed and your environment needs
+DocStringExtensions 0.10, add PosteriorStats at that commit too.
 
 Run the package tests with `julia --project=. -e 'using Pkg; Pkg.test()'`.
 Independent reference checks are recorded in the repository validation directory.
