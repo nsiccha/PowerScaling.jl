@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.4
+
+- Add `psis_loo` for leave-one-out predictive scores with normalized weights,
+  relative efficiency, Pareto k and a reliability flag per observation. It
+  uses `PosteriorStats.loo` and the same Pareto-k limit as the sensitivities.
+  Separate chains allow `reff` to be estimated. Pooled draws need it.
+- Withhold the scores and weights of observations whose Pareto fit failed,
+  together with the total. `strict=true` refuses any unreliable observation.
+- Add `loo_difference(a, b)` for the paired difference of two models and its
+  standard error, with a check that both score the same observations in order.
+- Depend on PosteriorStats.jl and MCMCDiagnosticTools.jl. Sensitivity results are unchanged.
+
 ## 0.1.3
 
 - Lower the Pareto-k limit behind `reliable` for small samples to
