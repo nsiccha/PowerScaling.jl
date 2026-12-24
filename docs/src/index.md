@@ -3,7 +3,7 @@
 Prior and likelihood sensitivity analysis from posterior draws, using
 [power-scaling](https://doi.org/10.1007/s11222-023-10366-5) and
 [PSIS.jl](https://julia.arviz.org/PSIS/stable/). The same importance sampling
-gives [leave-one-out predictive scores](#Leave-one-out-scores).
+gives [leave-one-out predictive scores](@ref "Leave-one-out scores").
 
 ## Prior and likelihood sensitivity
 
