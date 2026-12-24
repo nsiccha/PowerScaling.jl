@@ -32,9 +32,30 @@ Supply one joint log prior and log likelihood per row in the same order.
 Check `result.reliable` before interpreting either sensitivity. A failed
 Pareto fit leaves the affected component unreliable even if its score is finite.
 
-The [worked Normal example](docs/src/index.md) explains the diagnoses,
-correlated draws, and how to use `powerscale_weights` to estimate a
-reweighted mean. See the [API reference](https://nsiccha.github.io/PowerScaling.jl/dev/api)
+## Leave-one-out scores
+
+`psis_loo` estimates how well a model predicts each observation from the
+others, using the same draws. Pass the log likelihood of every observation as
+draws × chains × observations, and give the observations IDs so that models
+cannot be compared out of order.
+
+```julia
+a = psis_loo(log_lik_a; observations=ids)
+b = psis_loo(log_lik_b; observations=ids)
+d = loo_difference(a, b)            # a minus b, positive favors a
+d.elpd_diff, d.se_elpd_diff, all(d.reliable)
+```
+
+Observations whose Pareto fit failed are listed in `a.failed`, and their scores,
+the total and the difference are withheld as `NaN`. A matrix of pooled draws
+needs an explicit relative efficiency, for example `reff=1` for independent draws.
+
+## More
+
+The [worked examples](docs/src/index.md) explain the diagnoses,
+correlated draws, leave-one-out calibration, and how to use
+`powerscale_weights` to estimate a reweighted mean. See the
+[API reference](https://nsiccha.github.io/PowerScaling.jl/dev/api)
 for variable selection and distance calculations.
 
 ## Installation and tests
