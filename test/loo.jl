@@ -39,16 +39,16 @@ beta_score(a, b) = [log((y ? a + 6 : b + 2) / (a + b + 9)) for y in SUCCESSES]
     exact = beta_score(1, 1) .- beta_score(4, 4)
     @test d.elpd_diff ≈ sum(exact) atol=0.01
     @test d.se_elpd_diff ≈ sqrt(10) * std(exact) atol=0.01
-    # R loo 2.10.1 on the same draws, with r_eff = 1.
-    @test d.elpd_diff ≈ -0.221182335208097 atol=0.002
-    @test d.se_elpd_diff ≈ 0.512963454626131 atol=0.002
+    # R loo 2.10.1 on the same draws, from validation/references.jl.
+    @test d.elpd_diff ≈ -0.221182335208097 rtol=1e-6
+    @test d.se_elpd_diff ≈ 0.512963454626131 rtol=1e-6
     @test occursin("10 observations, 400 draws", sprint(show, MIME"text/plain"(), a))
 end
 
 @testset "Finite high Pareto k is flagged and keeps its score" begin
     shapes = [0.2, 0.65, 0.3]
     small = @test_logs (:warn, r"above") psis_loo(exponential_loglik(400, shapes); reff=1)
-    # R loo 2.10.1 on the same matrix, with r_eff = 1.
+    # R loo 2.10.1 on the same matrix, from validation/references.jl.
     @test small.pareto_k ≈ [0.255103348164798, 0.617167279173254, 0.335608320582316] rtol=1e-6
     @test small.pointwise ≈ [-0.223126808852212, -0.978771067513803, -0.355565242555286] rtol=1e-6
     @test small.elpd ≈ -1.557463118921301 rtol=1e-6
