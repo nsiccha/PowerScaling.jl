@@ -1,6 +1,7 @@
 import { defineConfig, type HeadConfig } from 'vitepress'
 import { tabsMarkdownPlugin } from 'vitepress-plugin-tabs'
 import { mathjaxPlugin } from './mathjax-plugin.ts'
+import { juliaReplTransformer } from './julia-repl-transformer.ts'
 import path from 'path'
 
 const mathjax = mathjaxPlugin()
@@ -36,12 +37,16 @@ export default defineConfig({
   head: [
     ['link', { rel: 'icon', href: 'REPLACE_ME_DOCUMENTER_VITEPRESS_FAVICON' }],
     ...versionsHead,
-    ['script', {src: `${baseTemp.base}siteinfo.js`}]
+    ['script', {src: `${baseTemp.base}siteinfo.js`}],
+    // REPLACE_ME_DOCUMENTER_VITEPRESS_NOINDEX
   ],
-
+  
   markdown: {
-    // Keep Documenter's case-sensitive API and citation anchor IDs.
+    // Documenter emits explicit, case-sensitive anchors for headings, API
+    // entries and citations. Preserve them when VitePress normalizes links.
     anchor: { slugify: (anchor) => anchor },
+    component: { inlineTags: ['CitationPreview'] },
+    codeTransformers: [juliaReplTransformer()],
     config(md) {
       md.use(tabsMarkdownPlugin);
       mathjax.markdownConfig(md);
@@ -64,18 +69,18 @@ export default defineConfig({
       }
     },
     optimizeDeps: {
-      exclude: [
+      exclude: [ 
         '@nolebase/vitepress-plugin-enhanced-readabilities/client',
         'vitepress',
         '@nolebase/ui',
-      ],
-    },
-    ssr: {
-      noExternal: [
+      ], 
+    }, 
+    ssr: { 
+      noExternal: [ 
         // If there are other packages that need to be processed by Vite, you can add them here.
         '@nolebase/vitepress-plugin-enhanced-readabilities',
         '@nolebase/ui',
-      ],
+      ], 
     },
   },
   themeConfig: {
@@ -89,6 +94,7 @@ export default defineConfig({
     },
     nav,
     sidebar: 'REPLACE_ME_DOCUMENTER_VITEPRESS',
+    sidebarDrawer: 'REPLACE_ME_DOCUMENTER_VITEPRESS_SIDEBAR_DRAWER',
     editLink: 'REPLACE_ME_DOCUMENTER_VITEPRESS',
     socialLinks: [
       { icon: 'github', link: 'REPLACE_ME_DOCUMENTER_VITEPRESS' }
